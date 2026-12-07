@@ -393,7 +393,16 @@ export default function App() {
         <section className="browse-section" aria-labelledby="browse-title">
           <div className="section-heading"><div><p className="eyebrow">Explore</p><h2 id="browse-title">Choose your next adventure</h2></div><button className="refresh-button" onClick={loadStories} disabled={status === "loading"}>↻ Refresh library</button></div>
           <div className="category-list" role="tablist" aria-label="Story categories">{categories.map(([category, label]) => <button key={category} role="tab" aria-selected={selectedCategory === category} className={selectedCategory === category ? "category active" : "category"} onClick={() => setSelectedCategory(category)}>{category === "trending" ? "↗" : category === "latest" ? "✦" : category === "saved" ? "★" : category === "animals" ? "♧" : "◈"} {label}</button>)}</div>
-          <label className="story-search"><span>Search stories</span><input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Title, topic, language, or level…" /></label>
+          <label className="story-search">
+            <span className="story-search-label">Search stories</span>
+            <span className="story-search-field">
+              <svg className="story-search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 4.2 4.2" />
+              </svg>
+              <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Title, topic, language, or level…" />
+            </span>
+          </label>
           {status === "loading" && stories.length === 0 ? <div className="empty-state"><span className="spinner" />Finding stories for you…</div> : null}
           {status === "error" ? <div className="empty-state"><strong>Your library is not available yet.</strong><span>Connect to the library server, then try again.</span><button onClick={loadStories}>Try again</button></div> : null}
           {filteredStories.length > 0 ? <div className="story-grid">{filteredStories.map((story) => <StoryCard key={story.id} story={story} language={language} onSelect={handleSelectStory} isSaved={librarySavedIds.includes(story.id)} isLiked={social.likedIds.includes(story.id)} onToggleSave={() => toggleSocial("savedIds", story.id)} onToggleLike={() => toggleSocial("likedIds", story.id)} />)}</div> : null}
