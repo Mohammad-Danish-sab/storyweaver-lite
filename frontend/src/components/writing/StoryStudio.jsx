@@ -60,6 +60,10 @@ export default function StoryStudio({ language, account, onBack }) {
   const [speechStatus, setSpeechStatus] = useState("");
   const [draftLoaded, setDraftLoaded] = useState(!account);
   const [draftSyncStatus, setDraftSyncStatus] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isAiGenerated, setIsAiGenerated] = useState(() => Boolean(getDraft().aiGenerated));
+  const [generationError, setGenerationError] = useState("");
+  const [ageBand, setAgeBand] = useState(() => getDraft().ageBand || "6-8");
   const recognition = useRef(null);
   const wordCount = useMemo(() => content.trim() ? content.trim().split(/\s+/).length : 0, [content]);
   const trimmedTitle = title.trim();
@@ -72,8 +76,8 @@ export default function StoryStudio({ language, account, onBack }) {
   const targetLabel = language === "kn" ? "English" : "Kannada";
 
   useEffect(() => {
-    localStorage.setItem(draftKey, JSON.stringify({ title, content, prompt }));
-  }, [title, content, prompt]);
+    localStorage.setItem(draftKey, JSON.stringify({ title, content, prompt, aiGenerated: isAiGenerated, ageBand }));
+  }, [title, content, prompt, isAiGenerated, ageBand]);
 
   useEffect(() => {
     if (!account) {
@@ -86,6 +90,8 @@ export default function StoryStudio({ language, account, onBack }) {
         setTitle(draft.title);
         setContent(draft.content);
         setPrompt(draft.prompt);
+        setIsAiGenerated(Boolean(draft.aiGenerated));
+        setAgeBand(draft.ageBand || "6-8");
       }
       setDraftLoaded(true);
       setDraftSyncStatus("Draft sync is on for this family account.");
@@ -100,12 +106,12 @@ export default function StoryStudio({ language, account, onBack }) {
   useEffect(() => {
     if (!account || !draftLoaded) return undefined;
     const timer = window.setTimeout(() => {
-      saveWritingDraft({ title, content, prompt })
+      saveWritingDraft({ title, content, prompt, ai_generated: isAiGenerated, age_band: ageBand })
         .then(() => setDraftSyncStatus("Draft saved to your family account."))
         .catch((error) => setDraftSyncStatus(`Draft sync failed: ${error.message}`));
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [account, content, draftLoaded, prompt, title]);
+  }, [account, ageBand, content, draftLoaded, isAiGenerated, prompt, title]);
 
   useEffect(() => () => recognition.current?.stop(), []);
 
@@ -201,6 +207,38 @@ export default function StoryStudio({ language, account, onBack }) {
 
   const stopDictation = () => recognition.current?.stop();
 
+  const generateStory = async () => {
+    if ((trimmedTitle || trimmedContent)
+      && !window.confirm("Generate a new story? This will replace the current title and story text.")) return;
+    setIsGenerating(true);
+    setGenerationError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/ai/story`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: prompt,
+          age_band: ageBand,
+          language,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail || "The AI could not generate a story.");
+      if (typeof result.title !== "string" || typeof result.content !== "string") {
+        throw new Error("The AI returned an unexpected story format. Please try again.");
+      }
+      setTitle(result.title);
+      setContent(result.content);
+      setIsAiGenerated(true);
+      setStatus("AI draft created. Review and edit it before sharing.");
+    } catch (error) {
+      setGenerationError(error.message);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     if (trimmedTitle.length < 2 || trimmedContent.length < 20) {
@@ -231,12 +269,21 @@ export default function StoryStudio({ language, account, onBack }) {
           translated_content: translated.content,
           language,
           prompt,
+          ai_generated: isAiGenerated,
         }),
       });
       if (!response.ok) throw new Error("Could not share story");
+      if (account) {
+        try {
+          await saveWritingDraft({ title: "", content: "", prompt, ai_generated: false, age_band: ageBand });
+        } catch (error) {
+          setDraftSyncStatus(`Story shared, but the synced draft could not be cleared: ${error.message}`);
+        }
+      }
       localStorage.removeItem(draftKey);
       setTitle("");
       setContent("");
+      setIsAiGenerated(false);
       setTranslation(null);
       setTranslationStatus({ key: "", text: "" });
       setStatus("Your story was shared for a librarian to review. Great work!");
@@ -251,6 +298,7 @@ export default function StoryStudio({ language, account, onBack }) {
     stopDictation();
     setTitle("");
     setContent("");
+    setIsAiGenerated(false);
     setTranslation(null);
     setTranslationStatus({ key: "", text: "" });
     setSpeechStatus("");
@@ -260,13 +308,21 @@ export default function StoryStudio({ language, account, onBack }) {
   return <main className="studio-shell">
     <header className="studio-header"><button className="back-button" onClick={onBack}>← <span>Library</span></button><div><p className="eyebrow">Young authors</p><h1>Story studio</h1></div><span className="studio-language">{sourceLabel} → {targetLabel}</span><AccessibilityControls /></header>
     <section className="studio-card">
-      <div className="studio-intro"><span aria-hidden="true">✦</span><h2>Your ideas belong in stories.</h2><p>Write in {sourceLabel}; we’ll translate it into {targetLabel} as you write. Story text is sent to Google Cloud Translation. Do not include your full name, address, school, or phone number.</p></div>
+      <div className="studio-intro"><span aria-hidden="true">✦</span><h2>Your ideas belong in stories.</h2><p>Write in {sourceLabel}; we’ll translate it into {targetLabel} as you write. Story text is sent to Google Cloud Translation. If you generate a draft, your idea is sent to the AI provider configured by the library. Review AI writing for accuracy and suitability. Do not include your full name, address, school, or phone number.</p></div>
       {account ? <p className="studio-status" role="status" aria-live="polite">{draftSyncStatus || "Loading your synced draft…"}</p> : <p className="studio-status">Draft saved on this device. Sign in to sync it across devices.</p>}
       <form onSubmit={submit} className="studio-form">
         <label htmlFor="story-prompt">A starting idea</label><select id="story-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)}>{prompts.map((item) => <option key={item}>{item}</option>)}</select>
-        <label htmlFor="story-title">Story title ({sourceLabel})</label><input id="story-title" value={title} maxLength="100" onChange={(event) => setTitle(event.target.value)} placeholder="Give your story a wonderful title" required />
+        <div className="ai-story-tools">
+          <label htmlFor="ai-age-band">Story age group</label>
+          <select id="ai-age-band" value={ageBand} onChange={(event) => setAgeBand(event.target.value)}><option value="under-6">Under 6</option><option value="6-8">6–8 years</option><option value="9-12">9–12 years</option></select>
+          <button type="button" className="primary-action" onClick={generateStory} disabled={!account || isGenerating || isSaving}>{isGenerating ? "Creating story…" : "✦ Generate an AI story"}</button>
+        </div>
+        {!account ? <p className="studio-status">Sign in to a family account to use AI story generation.</p> : null}
+        {generationError ? <p className="studio-status" role="alert">{generationError}</p> : null}
+        {isAiGenerated ? <p className="studio-status">AI-generated draft · review and edit before sharing</p> : null}
+        <label htmlFor="story-title">Story title ({sourceLabel})</label><input id="story-title" value={title} maxLength="100" onChange={(event) => { setTitle(event.target.value); setIsAiGenerated(false); }} placeholder="Give your story a wonderful title" required />
         <div className="field-row"><label htmlFor="story-content">Your story ({sourceLabel})</label><span>{wordCount} words</span></div>
-        <textarea id="story-content" value={content} maxLength="5000" onChange={(event) => setContent(event.target.value)} placeholder="Once upon a time…" required />
+        <textarea id="story-content" value={content} maxLength="5000" onChange={(event) => { setContent(event.target.value); setIsAiGenerated(false); }} placeholder="Once upon a time…" required />
         <div className="dictation-row">
             <button className={isRecording ? "dictation-button recording" : "dictation-button"} type="button" onClick={isRecording ? stopDictation : startDictation} aria-pressed={isRecording} disabled={isSaving}>
               {isRecording ? "■ Stop microphone" : "● Speak to write"}

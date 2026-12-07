@@ -23,4 +23,8 @@ Signed-in family accounts also sync saved stories and the Story Studio draft acr
 
 The library includes title/topic/level search and reader accessibility options for larger text, higher contrast, and an easy-reading font. These settings are saved in the current browser.
 
+## AI story generation
+
+Story Studio can generate an editable story draft from its selected idea for a chosen age group and language. The backend calls Google Gemini; configure `GEMINI_API_KEY` in the backend environment and optionally set `GEMINI_MODEL` (defaults to `gemini-2.5-flash`). Never put this key in a frontend environment variable. The AI-generated flag is included with submissions for librarian review. AI output can be inaccurate or unsuitable, so readers should review and edit it, and librarians should approve submissions before publication. Without the key configured, the generator returns a clear setup message; manual writing and translation continue to work.
+
 The frontend API defaults to `http://localhost:8000/api/v1`; set `VITE_API_URL` at build time when the backend is hosted elsewhere. The backend must use HTTPS in production and set `COOKIE_SECURE=true`. Configure `CORS_ORIGINS` as a comma-separated list of exact frontend origins. For password recovery email, set `FRONTEND_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, and (when required) `SMTP_USER` and `SMTP_PASSWORD`. SMTP uses STARTTLS except on port 465, which uses implicit TLS. Password reset links expire after 30 minutes and can only be used once. Passwords require at least 12 characters.

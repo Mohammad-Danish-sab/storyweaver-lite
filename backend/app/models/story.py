@@ -74,6 +74,7 @@ class StorySubmissionModel(Base):
     translated_content = Column(Text, nullable=True)
     language = Column(String(2), nullable=False)
     prompt = Column(String(200), nullable=True)
+    ai_generated = Column(Boolean, nullable=False, default=False)
     status = Column(String(20), nullable=False, default="pending", index=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

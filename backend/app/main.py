@@ -10,6 +10,7 @@ from app.api.v1.submissions import router as submissions_router
 from app.api.v1.admin import router as admin_router
 from app.api.v1.translation import router as translation_router
 from app.api.v1.accounts import router as accounts_router
+from app.api.v1.ai import router as ai_router
 from app.core.database import Base, engine
 import app.models.story  # Registers SQLAlchemy models before tables are created.
 import app.models.account  # Registers account and child-profile models before tables are created.
@@ -41,6 +42,7 @@ app.include_router(submissions_router, prefix="/api/v1", tags=["submissions"])
 app.include_router(admin_router, prefix="/api/v1", tags=["admin"])
 app.include_router(translation_router, prefix="/api/v1", tags=["translation"])
 app.include_router(accounts_router, prefix="/api/v1", tags=["accounts"])
+app.include_router(ai_router, prefix="/api/v1", tags=["AI writing"])
 
 
 @app.on_event("startup")
@@ -65,6 +67,22 @@ def create_database_tables():
                     connection.execute(
                         text(f"ALTER TABLE story_submissions ADD COLUMN {column} TEXT")
                     )
+            if "ai_generated" not in columns:
+                connection.execute(
+                    text("ALTER TABLE story_submissions ADD COLUMN ai_generated BOOLEAN NOT NULL DEFAULT FALSE")
+                )
+            draft_columns = {
+                column["name"]
+                for column in inspect(connection).get_columns("writing_drafts")
+            }
+            if "ai_generated" not in draft_columns:
+                connection.execute(
+                    text("ALTER TABLE writing_drafts ADD COLUMN ai_generated BOOLEAN NOT NULL DEFAULT FALSE")
+                )
+            if "age_band" not in draft_columns:
+                connection.execute(
+                    text("ALTER TABLE writing_drafts ADD COLUMN age_band VARCHAR(12) NOT NULL DEFAULT '6-8'")
+                )
     except SQLAlchemyError as error:
         # The reading catalogue is bundled in the API and must remain usable
         # when an optional telemetry database is temporarily offline.

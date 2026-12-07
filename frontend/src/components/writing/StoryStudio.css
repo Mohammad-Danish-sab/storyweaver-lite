@@ -37,3 +37,8 @@
   white-space: nowrap;
   clip-path: inset(50%);
 }
+.ai-story-tools { display: grid; grid-template-columns: 1fr minmax(150px, .7fr) auto; gap: .65rem; align-items: end; padding: 1rem; border: 1px solid #dce8dc; border-radius: 12px; background: #f5f8f1; }
+.ai-story-tools label { color: #375d49; font-size: .84rem; font-weight: 700; }
+.ai-story-tools select { min-height: 44px; padding: .6rem; border: 1px solid #dcd7cb; border-radius: 8px; background: #fffefa; color: #294536; }
+.ai-story-tools button { min-height: 44px; white-space: nowrap; }
+@media (max-width: 640px) { .ai-story-tools { grid-template-columns: 1fr; } }

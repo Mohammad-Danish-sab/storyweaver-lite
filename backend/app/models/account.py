@@ -78,6 +78,8 @@ class WritingDraftModel(Base):
     title = Column(String(160), nullable=False, default="")
     content = Column(Text, nullable=False, default="")
     prompt = Column(String(200), nullable=False, default="")
+    ai_generated = Column(Boolean, nullable=False, default=False)
+    age_band = Column(String(12), nullable=False, default="6-8")
     updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 

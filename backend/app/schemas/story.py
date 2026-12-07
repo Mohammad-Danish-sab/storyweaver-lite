@@ -48,6 +48,7 @@ class StorySubmissionCreate(BaseModel):
     translated_content: str | None = Field(default=None, max_length=5000)
     language: str = Field(pattern="^(en|kn)$")
     prompt: str | None = Field(default=None, max_length=200)
+    ai_generated: bool = False
 
 
 class StorySubmissionSchema(BaseModel):
@@ -60,6 +61,7 @@ class StorySubmissionSchema(BaseModel):
     translated_content: str | None
     language: str
     prompt: str | None
+    ai_generated: bool
     status: str
     created_at: datetime
 

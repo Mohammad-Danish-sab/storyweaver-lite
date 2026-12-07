@@ -80,6 +80,8 @@ class WritingDraftRequest(BaseModel):
     title: str = Field(default="", max_length=160)
     content: str = Field(default="", max_length=5000)
     prompt: str = Field(default="", max_length=200)
+    ai_generated: bool = False
+    age_band: str = Field(default="6-8", pattern="^(under-6|6-8|9-12)$")
 
 
 def account_response(account: ParentAccountModel) -> dict:
@@ -400,6 +402,8 @@ def get_writing_draft(
         "title": draft.title,
         "content": draft.content,
         "prompt": draft.prompt,
+        "aiGenerated": draft.ai_generated,
+        "ageBand": draft.age_band,
         "updatedAt": draft.updated_at.isoformat(),
     }
 
@@ -418,6 +422,8 @@ def save_writing_draft(
         draft.title = request.title
         draft.content = request.content
         draft.prompt = request.prompt
+        draft.ai_generated = request.ai_generated
+        draft.age_band = request.age_band
         draft.updated_at = datetime.utcnow()
     db.commit()
     return {"saved": True, "updatedAt": draft.updated_at.isoformat()}
